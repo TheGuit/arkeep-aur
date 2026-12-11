@@ -1,0 +1,6 @@
+# makepkg output when a package is built locally
+*/src/
+*/pkg/
+*/*.tar.gz
+*/*.pkg.tar.zst
+*/.SRCINFO

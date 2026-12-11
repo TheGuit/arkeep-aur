@@ -1,0 +1,67 @@
+= Arkeep AUR packages
+
+The Arch User Repository packages of the https://github.com/arkeep-io/arkeep[Arkeep] agent, and the workflow that publishes them at every upstream release.
+
+[cols="1,3"]
+|===
+| Package | Content
+
+| https://aur.archlinux.org/packages/arkeep-agent-bin[`arkeep-agent-bin`]
+| The agent archives of the release, as built and attested by upstream's CI.
+
+| https://aur.archlinux.org/packages/arkeep-agent[`arkeep-agent`]
+| The agent built from the release's source tarball.
+|===
+
+Both install the binary in `/usr/bin`, the upstream systemd unit and `/etc/arkeep/agent.env` (mode 600, kept on upgrade).
+
+== How publishing works
+
+`.github/workflows/aur.yml` runs every three hours, on every push to `main` that changes a package, and on demand.
+
+. A light job compares the latest stable release of `arkeep-io/arkeep` with the versions on the AUR, and stops there when they match.
+. Otherwise `scripts/update-aur.sh` runs in an Arch Linux container. For each package, it:
+** renders the PKGBUILD of this repository for the release, with its SHA-256 (`updpkgsums`);
+** for `-bin`, checks every archive against the release's `checksums.txt` and its GitHub build attestation;
+** compares the result with the AUR repository, and does nothing when they are the same;
+** builds the package with `makepkg`, then commits and pushes it to the AUR.
+
+`pkgrel` is not kept in this repository: a new version starts at 1, and a change of the packaging on the same version raises the AUR's `pkgrel` by one.
+Pre-releases are never published (pacman forbids `-` in `pkgver`).
+
+== Setup
+
+The AUR key is only readable by runs from `main`, which only changes through reviewed pull requests.
+
+. Generate a key dedicated to this workflow, and add its public half to the AUR account (_My Account_, _SSH Public Key_, one key per line):
++
+[source,bash]
+----
+ssh-keygen -t ed25519 -N '' -C arkeep-aur-workflow -f arkeep-aur-workflow
+----
+. In _Settings_, _Environments_, create the environment `aur`:
+** _Deployment branches and tags_: _Selected branches and tags_, only `main`;
+** secret `AUR_SSH_PRIVATE_KEY`: the content of the private key `arkeep-aur-workflow`. Do not create it as a repository secret.
+. In the same environment `aur`, add the variables:
+** `AUR_MAINTAINER`: the maintainer line of the PKGBUILDs, e.g. `Name <name at example dot org>`;
+** `AUR_GIT_NAME` and `AUR_GIT_EMAIL`: the author of the AUR commits;
+. Optionally, in _Settings_, _Secrets and variables_, _Actions_, _Variables_, set the repository variable `AUR_PACKAGES`: the packages to publish, separated by spaces (default: all). It must be a repository variable, since the job that checks the versions runs outside the environment.
+. Delete the private key file, and run the workflow once with _Run workflow_ and _dry run_ checked.
+
+When https://github.com/arkeep-io/arkeep/pull/334[arkeep-io/arkeep#334] is merged and GoReleaser publishes `arkeep-agent-bin`, set `AUR_PACKAGES` to `arkeep-agent` and add the maintainers' AUR account as co-maintainer of `arkeep-agent-bin`.
+
+GitHub disables the scheduled workflows of a public repository after 60 days without activity, and emails a warning first: re-enable it from the _Actions_ tab.
+
+== Testing locally
+
+On Arch Linux, or in an `archlinux:base-devel` container, as an unprivileged user, against local bare repositories instead of the AUR:
+
+[source,bash]
+----
+mkdir /tmp/aur && git init -q --bare -b master /tmp/aur/arkeep-agent.git
+AUR_URL=file:///tmp/aur PACKAGES=arkeep-agent GH_TOKEN="$(gh auth token)" \
+  AUR_MAINTAINER='Test <test>' AUR_GIT_NAME=Test AUR_GIT_EMAIL=test@example.org \
+  ./scripts/update-aur.sh
+----
+
+`VERSION` publishes another release, `DRY_RUN=1` stops before the push and `SKIP_BUILD=1` skips `makepkg`.
