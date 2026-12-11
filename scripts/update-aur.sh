@@ -15,6 +15,7 @@
 #                   (default: ssh://aur@aur.archlinux.org; a file:// URL tests)
 #   DRY_RUN=1       Render, build and commit, but do not push
 #   SKIP_BUILD=1    Do not build the packages before pushing
+#   SUMMARY_FILE    File that receives a one-line Markdown summary
 set -euo pipefail
 
 : "${AUR_MAINTAINER:?}" "${AUR_GIT_NAME:?}" "${AUR_GIT_EMAIL:?}" "${GH_TOKEN:?}"
@@ -141,6 +142,6 @@ for pkg in "${packages[@]}"; do
 done
 
 log "changed: ${changed[*]:-none}"
-if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  printf 'Arkeep %s: %s\n' "$version" "${changed[*]:-nothing to publish}" >>"$GITHUB_STEP_SUMMARY"
+if [[ -n "${SUMMARY_FILE:-}" ]]; then
+  printf 'Arkeep %s: %s\n' "$version" "${changed[*]:-nothing to publish}" >>"$SUMMARY_FILE"
 fi

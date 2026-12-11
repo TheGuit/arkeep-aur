@@ -93,7 +93,6 @@ jobs:
             IdentitiesOnly yes
           EOF
           chown -R builder:builder "$GITHUB_WORKSPACE"
-          chmod a+w "$GITHUB_STEP_SUMMARY"
 
       - name: Publish
         env:
@@ -105,5 +104,11 @@ jobs:
           VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: |
-          sudo --preserve-env=GH_TOKEN,AUR_MAINTAINER,AUR_GIT_NAME,AUR_GIT_EMAIL,PACKAGES,VERSION,DRY_RUN,GITHUB_STEP_SUMMARY \
-            -u builder -H bash ./scripts/update-aur.sh
+          # Every step gets its own summary file, which only root can write:
+          # the script writes to a file of builder, appended here.
+          summary="$(mktemp)" && chown builder "$summary"
+          status=0
+          sudo --preserve-env=GH_TOKEN,AUR_MAINTAINER,AUR_GIT_NAME,AUR_GIT_EMAIL,PACKAGES,VERSION,DRY_RUN \
+            SUMMARY_FILE="$summary" -u builder -H bash ./scripts/update-aur.sh || status=$?
+          cat "$summary" >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"
