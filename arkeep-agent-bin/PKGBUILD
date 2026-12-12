@@ -8,7 +8,9 @@ url='https://github.com/arkeep-io/arkeep'
 arch=('aarch64' 'armv7h' 'x86_64')
 license=('Apache-2.0')
 provides=('arkeep-agent')
-conflicts=('arkeep-agent')
+# arkeep-bin, an earlier AUR package of the agent, installs
+# the same /usr/bin/arkeep-agent.
+conflicts=('arkeep-agent' 'arkeep-bin')
 optdepends=('docker: automatic container and volume discovery')
 backup=('etc/arkeep/agent.env')
 install=arkeep-agent.install
